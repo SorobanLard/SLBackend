@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import { IsString, IsOptional, IsInt, IsArray, Min, Max, ValidateNested } from 'class-validator';
 
 export class QuestionDto {
@@ -41,5 +42,7 @@ export class CreateExamDto {
   cooldownHours?: number;
 
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => QuestionDto)
   questions: QuestionDto[];
 }
