@@ -5,6 +5,9 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { Keypair } from '@stellar/stellar-sdk';
+
+const ADDRESS = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 1)).publicKey();
 
 describe('AuthController Throttling (Integration)', () => {
   let app: INestApplication;
@@ -49,14 +52,14 @@ describe('AuthController Throttling (Integration)', () => {
     for (let i = 0; i < 10; i++) {
       const res = await request(app.getHttpServer())
         .get('/auth/nonce')
-        .query({ address: 'GABC123', captchaToken: 'valid-token' });
+        .query({ address: ADDRESS, captchaToken: 'valid-token' });
       expect(res.status).toBe(200);
     }
 
     // 11th request should be rate-limited with HTTP 429
     const limitedRes = await request(app.getHttpServer())
       .get('/auth/nonce')
-      .query({ address: 'GABC123', captchaToken: 'valid-token' });
+      .query({ address: ADDRESS, captchaToken: 'valid-token' });
 
     expect(limitedRes.status).toBe(429);
     expect(limitedRes.headers['retry-after']).toBeDefined();

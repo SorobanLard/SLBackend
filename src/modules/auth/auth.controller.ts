@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Body, Query, HttpCode, HttpStatus, Req, Headers, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, HttpCode, HttpStatus, Req, Headers, UseGuards, BadRequestException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
+import { StrKey } from '@stellar/stellar-sdk';
 import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
 import { IsString, IsNotEmpty, IsOptional, IsIn } from 'class-validator';
@@ -61,6 +62,11 @@ export class AuthController {
     @Req() req: Request,
     @Headers('x-captcha-token') captchaHeader?: string,
   ) {
+    if (!StrKey.isValidEd25519PublicKey(address)) {
+      throw new BadRequestException(
+        'Invalid Stellar address: must be a valid Ed25519 public key (G…).',
+      );
+    }
     const ip = req.ip || req.socket?.remoteAddress || 'unknown';
     await this.captchaService.verifyBeforeNonce(captchaToken || captchaHeader, ip);
     return { nonce: this.authService.generateNonce(address), address };
