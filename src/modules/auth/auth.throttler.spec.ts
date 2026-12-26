@@ -5,9 +5,11 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { Keypair } from '@stellar/stellar-sdk';
 
 describe('AuthController Throttling (Integration)', () => {
   let app: INestApplication;
+  const STELLAR_ADDRESS = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 7)).publicKey();
 
   const authService = {
     generateNonce: jest.fn().mockReturnValue('mock-nonce'),
@@ -49,14 +51,14 @@ describe('AuthController Throttling (Integration)', () => {
     for (let i = 0; i < 10; i++) {
       const res = await request(app.getHttpServer())
         .get('/auth/nonce')
-        .query({ address: 'GABC123', captchaToken: 'valid-token' });
+        .query({ address: STELLAR_ADDRESS, captchaToken: 'valid-token' });
       expect(res.status).toBe(200);
     }
 
     // 11th request should be rate-limited with HTTP 429
     const limitedRes = await request(app.getHttpServer())
       .get('/auth/nonce')
-      .query({ address: 'GABC123', captchaToken: 'valid-token' });
+      .query({ address: STELLAR_ADDRESS, captchaToken: 'valid-token' });
 
     expect(limitedRes.status).toBe(429);
     expect(limitedRes.headers['retry-after']).toBeDefined();

@@ -11,9 +11,11 @@ import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
 
 import { ThrottlerModule } from '@nestjs/throttler';
+import { Keypair } from '@stellar/stellar-sdk';
 
 describe('AuthController', () => {
   let controller: AuthController;
+  const STELLAR_ADDRESS = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 7)).publicKey();
   const authService = {
     generateNonce: jest.fn().mockReturnValue('issued-nonce'),
     login: jest.fn(),
@@ -42,18 +44,18 @@ describe('AuthController', () => {
   });
 
   it('issues a nonce only after CAPTCHA verification succeeds', async () => {
-    const result = await controller.getNonce('GABCDEF', 'captcha-token', request);
+    const result = await controller.getNonce(STELLAR_ADDRESS, 'captcha-token', request);
 
     expect(captchaService.verifyBeforeNonce).toHaveBeenCalledWith(
       'captcha-token',
       '203.0.113.10',
     );
-    expect(authService.generateNonce).toHaveBeenCalledWith('GABCDEF');
-    expect(result).toEqual({ nonce: 'issued-nonce', address: 'GABCDEF' });
+    expect(authService.generateNonce).toHaveBeenCalledWith(STELLAR_ADDRESS);
+    expect(result).toEqual({ nonce: 'issued-nonce', address: STELLAR_ADDRESS });
   });
 
   it('accepts a CAPTCHA token from the x-captcha-token header', async () => {
-    await controller.getNonce('GABCDEF', undefined, request, 'header-token');
+    await controller.getNonce(STELLAR_ADDRESS, undefined, request, 'header-token');
 
     expect(captchaService.verifyBeforeNonce).toHaveBeenCalledWith(
       'header-token',
@@ -67,7 +69,7 @@ describe('AuthController', () => {
       new UnauthorizedException('CAPTCHA verification failed'),
     );
 
-    await expect(controller.getNonce('GABCDEF', 'bad-token', request)).rejects.toBeInstanceOf(
+    await expect(controller.getNonce(STELLAR_ADDRESS, 'bad-token', request)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
     expect(authService.generateNonce).not.toHaveBeenCalled();
@@ -81,7 +83,7 @@ describe('AuthController', () => {
       ),
     );
 
-    await expect(controller.getNonce('GABCDEF', 'token', request)).rejects.toBeInstanceOf(
+    await expect(controller.getNonce(STELLAR_ADDRESS, 'token', request)).rejects.toBeInstanceOf(
       HttpException,
     );
     expect(authService.generateNonce).not.toHaveBeenCalled();
@@ -92,7 +94,7 @@ describe('AuthController', () => {
       new ServiceUnavailableException('CAPTCHA verification is unavailable'),
     );
 
-    await expect(controller.getNonce('GABCDEF', 'token', request)).rejects.toBeInstanceOf(
+    await expect(controller.getNonce(STELLAR_ADDRESS, 'token', request)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
     expect(authService.generateNonce).not.toHaveBeenCalled();
@@ -104,7 +106,7 @@ describe('AuthController', () => {
     );
 
     await expect(
-      controller.getNonce('GABCDEF', 'forged-token', request),
+      controller.getNonce(STELLAR_ADDRESS, 'forged-token', request),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(authService.generateNonce).not.toHaveBeenCalled();
     expect(captchaService.verifyBeforeNonce).toHaveBeenCalledWith(
